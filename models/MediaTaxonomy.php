@@ -70,6 +70,166 @@ class MediaTaxonomy extends Taxonomy {
 		add_filter( 'attachment_fields_to_edit', [ self::class, 'category_checkboxes_field' ], 10, 2 );
 		add_filter( 'attachment_fields_to_save', [ self::class, 'save_category_checkboxes' ], 10, 2 );
 		add_action( 'wp_enqueue_media', [ self::class, 'enqueue_media_category_script' ] );
+
+		add_filter( 'bulk_actions-upload', [ self::class, 'add_bulk_category_actions' ] );
+		add_filter( 'handle_bulk_actions-upload', [ self::class, 'handle_bulk_category_actions' ], 10, 3 );
+		add_action( 'restrict_manage_posts', [ self::class, 'bulk_category_panel' ], 20, 2 );
+		add_action( 'admin_notices', [ self::class, 'bulk_category_notice' ] );
+		add_filter( 'removable_query_args', [ self::class, 'removable_bulk_query_args' ] );
+		add_action( 'admin_enqueue_scripts', [ self::class, 'enqueue_bulk_category_script' ] );
+	}
+
+	/**
+	 * @return string[]
+	 */
+	private static function bulk_category_actions() {
+		return [
+			self::TYPE . '_add'    => __( 'Add to categories', 'hi-theme-toolkit' ),
+			self::TYPE . '_set'    => __( 'Replace categories', 'hi-theme-toolkit' ),
+			self::TYPE . '_remove' => __( 'Remove from categories', 'hi-theme-toolkit' ),
+		];
+	}
+
+	/**
+	 * @return bool
+	 */
+	private static function can_bulk_assign() {
+		$taxonomy = get_taxonomy( self::TYPE );
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only list view state
+		$trash = isset( $_REQUEST['attachment-filter'] ) && 'trash' === sanitize_key( wp_unslash( $_REQUEST['attachment-filter'] ) );
+
+		return $taxonomy && ! $trash && current_user_can( $taxonomy->cap->assign_terms );
+	}
+
+	/**
+	 * @param array $actions Bulk actions.
+	 * @return array
+	 */
+	public static function add_bulk_category_actions( $actions ) {
+		return self::can_bulk_assign() ? array_merge( $actions, self::bulk_category_actions() ) : $actions;
+	}
+
+	/**
+	 * @param string $location Redirect URL.
+	 * @param string $action   Bulk action.
+	 * @param int[]  $post_ids Attachment IDs.
+	 * @return string
+	 */
+	public static function handle_bulk_category_actions( $location, $action, $post_ids ) {
+		if ( ! array_key_exists( $action, self::bulk_category_actions() ) || ! self::can_bulk_assign() ) {
+			return $location;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce checked by upload.php (bulk-media)
+		$term_ids = array_map( 'intval', array_keys( (array) wp_unslash( $_REQUEST[ self::TYPE . '_bulk' ] ?? [] ) ) );
+		$term_ids = array_values( array_filter( $term_ids, fn( $id ) => term_exists( $id, self::TYPE ) ) );
+		if ( ! $term_ids || ! $post_ids ) {
+			return add_query_arg( self::TYPE . '_updated', 0, $location );
+		}
+
+		$updated = 0;
+		foreach ( $post_ids as $post_id ) {
+			if ( 'attachment' !== get_post_type( $post_id ) || ! current_user_can( 'edit_post', $post_id ) ) {
+				continue;
+			}
+
+			if ( self::TYPE . '_remove' === $action ) {
+				$result = wp_remove_object_terms( $post_id, $term_ids, self::TYPE );
+			} else {
+				$result = wp_set_object_terms( $post_id, $term_ids, self::TYPE, self::TYPE . '_add' === $action );
+			}
+
+			if ( ! is_wp_error( $result ) ) {
+				++$updated;
+			}
+		}
+
+		return add_query_arg( self::TYPE . '_updated', $updated, $location );
+	}
+
+	/**
+	 * @param string $post_type Post type.
+	 * @param string $which     Table nav position.
+	 * @return void
+	 */
+	public static function bulk_category_panel( $post_type, $which = 'top' ) {
+		if ( 'attachment' !== $post_type || 'bottom' === $which || ! self::can_bulk_assign() ) {
+			return;
+		}
+
+		$terms = get_terms( [
+			'taxonomy'   => self::TYPE,
+			'hide_empty' => false,
+			'orderby'    => 'name',
+		] );
+		if ( is_wp_error( $terms ) || ! $terms ) {
+			return;
+		}
+
+		$children = [];
+		foreach ( $terms as $term ) {
+			$children[ $term->parent ][] = $term;
+		}
+
+		echo '<div class="categorydiv hithto-media-bulk-categories" hidden>';
+		echo '<p class="hithto-media-bulk-title">' . esc_html__( 'Select the categories, then click Apply', 'hi-theme-toolkit' ) . '</p>';
+		echo '<div class="tabs-panel">';
+		echo self::category_checkboxes( $children, 0, [], self::TYPE . '_bulk', '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in category_checkboxes
+		echo '</div></div>';
+	}
+
+	/**
+	 * @return void
+	 */
+	public static function bulk_category_notice() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display only
+		if ( 'upload' !== get_current_screen()?->id || ! isset( $_GET[ self::TYPE . '_updated' ] ) ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display only
+		$count = absint( $_GET[ self::TYPE . '_updated' ] );
+		if ( $count ) {
+			$message = sprintf(
+				/* translators: %d: number of media files */
+				_n( 'Categories updated for %d media file.', 'Categories updated for %d media files.', $count, 'hi-theme-toolkit' ),
+				$count
+			);
+			wp_admin_notice( esc_html( $message ), [ 'type' => 'success', 'dismissible' => true ] );
+		} else {
+			wp_admin_notice( esc_html__( 'No categories updated: select at least one media file and one category.', 'hi-theme-toolkit' ), [ 'type' => 'warning', 'dismissible' => true ] );
+		}
+	}
+
+	/**
+	 * @param string[] $args Query args removed from the URL.
+	 * @return string[]
+	 */
+	public static function removable_bulk_query_args( $args ) {
+		$args[] = self::TYPE . '_updated';
+		return $args;
+	}
+
+	/**
+	 * @param string $hook_suffix Admin page.
+	 * @return void
+	 */
+	public static function enqueue_bulk_category_script( $hook_suffix ) {
+		if ( 'upload.php' !== $hook_suffix || ! self::can_bulk_assign() ) {
+			return;
+		}
+
+		wp_enqueue_script(
+			'hithto-media-bulk-categories',
+			HITHTO_URL . 'admin/assets/js/media-bulk-categories.js',
+			[],
+			HITHTO_VERSION,
+			true
+		);
+		wp_localize_script( 'hithto-media-bulk-categories', 'hithtoMediaBulkCategories', [
+			'prefix'     => self::TYPE . '_',
+			'noCategory' => __( 'Select at least one category.', 'hi-theme-toolkit' ),
+		] );
 	}
 
 	/**

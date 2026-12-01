@@ -31,3 +31,20 @@
 .attachment-details .field .hithto-media-categorydiv input[type="checkbox"] {
     margin: -0.25rem 0.25rem 0 0;
 }
+
+.hithto-media-bulk-categories {
+    max-width: 400px;
+    margin: 0 0 12px;
+}
+
+.hithto-media-bulk-categories .hithto-media-bulk-title {
+    margin: 0 0 6px;
+    font-weight: 600;
+}
+
+.hithto-media-bulk-categories .tabs-panel {
+    min-height: 0;
+    max-height: 200px;
+    border: 1px solid #dcdcde;
+    background: #fff;
+}
