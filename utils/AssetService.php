@@ -84,6 +84,10 @@ class AssetService
             self::class,
             "enqueue_block_editor_assets",
         ]);
+        add_action("enqueue_block_editor_assets", [
+            self::class,
+            "enqueue_widgets_editor_assets",
+        ]);
 
         // Load Vite manifest
         self::load_vite_manifest();
@@ -274,6 +278,22 @@ class AssetService
             return;
         }
 
+        self::enqueue_editor_styles();
+    }
+
+    public static function enqueue_widgets_editor_assets()
+    {
+        $screen = function_exists("get_current_screen") ? get_current_screen() : null;
+        $isWidgetsScreen = $screen && $screen->id === "widgets";
+        if (!$isWidgetsScreen && !did_action("customize_controls_init")) {
+            return;
+        }
+
+        self::enqueue_editor_styles();
+    }
+
+    private static function enqueue_editor_styles()
+    {
         // Block previews are only visual: disable their links and form fields
         wp_enqueue_style(
             "hithto-block-preview",

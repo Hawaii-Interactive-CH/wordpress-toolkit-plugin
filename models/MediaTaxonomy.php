@@ -64,9 +64,6 @@ class MediaTaxonomy extends Taxonomy {
 		// Set default category for new uploads
 		add_action( 'add_attachment', [ self::class, 'set_default_category_for_new_uploads' ] );
 
-		// Add category filter for modal media library
-		add_action( 'admin_enqueue_scripts', [ self::class, 'add_grid_mode_filter' ] );
-
 		// Make media terms available to JavaScript
 		add_action( 'wp_prepare_attachment_for_js', [ self::class, 'include_categories_in_attachment_js' ], 10, 3 );
 	}
@@ -99,58 +96,6 @@ class MediaTaxonomy extends Taxonomy {
 		}
 
 		return $response;
-	}
-
-	/**
-	 * Add category filter for grid mode
-	 *
-	 * @param string $hook Current admin page hook.
-	 * @return void
-	 */
-	public static function add_grid_mode_filter( $hook ) {
-		// Only on media library page
-		if ( 'upload.php' !== $hook ) {
-			return;
-		}
-
-		// Get all categories for the media filter
-		$terms = get_terms( [
-			'taxonomy'   => self::TYPE,
-			'hide_empty' => false,
-		] );
-
-		// Prepare terms for JS
-		$categories = [];
-		if ( ! is_wp_error( $terms ) && ! empty( $terms ) ) {
-			foreach ( $terms as $term ) {
-				$categories[] = [
-					'id'    => $term->term_id,
-					'slug'  => $term->slug,
-					'name'  => $term->name,
-					'count' => $term->count,
-				];
-			}
-		}
-
-		// Add script
-		wp_enqueue_script(
-			'media-category-filter',
-			HITHTO_URL . 'admin/assets/js/media-category-filter.js',
-			[ 'media-views' ],
-			HITHTO_VERSION,
-			true
-		);
-
-		// Pass data to script
-		wp_localize_script( 'media-category-filter', 'hithtoMediaCategories', [
-			'categories' => $categories,
-			'taxonomy'   => self::TYPE,
-			'labels'     => [
-				'filterBy' => __( 'Categories', 'hi-theme-toolkit' ),
-				'all'      => __( 'All Categories', 'hi-theme-toolkit' ),
-			],
-		] );
-
 	}
 
 	/**

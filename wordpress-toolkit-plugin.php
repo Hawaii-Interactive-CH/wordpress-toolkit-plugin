@@ -10,7 +10,7 @@
  * @wordpress-plugin
  * Plugin Name: HI Theme Toolkit
  * Description: A developer toolkit for building WordPress themes — provides base models, ACF block registration, custom post types, taxonomies, REST API helpers, and utility services.
- * Version: 3.0.0
+ * Version: 3.1.0
  * Requires at least: 6.8
  * Requires PHP: 8.0
  * Author: Hawaii Interactive
@@ -26,7 +26,7 @@ namespace Toolkit;
 defined( 'ABSPATH' ) or exit();
 
 // Define plugin constants.
-if ( ! defined( 'HITHTO_VERSION' ) )         define( 'HITHTO_VERSION', '3.0.0' );
+if ( ! defined( 'HITHTO_VERSION' ) )         define( 'HITHTO_VERSION', '3.1.0' );
 if ( ! defined( 'HITHTO_DIR' ) )             define( 'HITHTO_DIR', plugin_dir_path( __FILE__ ) );
 if ( ! defined( 'HITHTO_URL' ) )             define( 'HITHTO_URL', plugin_dir_url( __FILE__ ) );
 if ( ! defined( 'HITHTO_THEME_PATH' ) )      define( 'HITHTO_THEME_PATH', get_template_directory() );
