@@ -66,9 +66,163 @@ class MediaTaxonomy extends Taxonomy {
 
 		// Make media terms available to JavaScript
 		add_action( 'wp_prepare_attachment_for_js', [ self::class, 'include_categories_in_attachment_js' ], 10, 3 );
+
+		add_filter( 'attachment_fields_to_edit', [ self::class, 'category_checkboxes_field' ], 10, 2 );
+		add_filter( 'attachment_fields_to_save', [ self::class, 'save_category_checkboxes' ], 10, 2 );
+		add_action( 'wp_enqueue_media', [ self::class, 'enqueue_media_category_script' ] );
 	}
 
+	/**
+	 * @param array    $form_fields Attachment form fields.
+	 * @param \WP_Post $post        Attachment post.
+	 * @return array
+	 */
+	public static function category_checkboxes_field( $form_fields, $post ) {
+		if ( ! isset( $form_fields[ self::TYPE ] ) ) {
+			return $form_fields;
+		}
 
+		$taxonomy = get_taxonomy( self::TYPE );
+		$terms    = get_terms( [
+			'taxonomy'   => self::TYPE,
+			'hide_empty' => false,
+			'orderby'    => 'name',
+		] );
+		if ( ! $taxonomy || is_wp_error( $terms ) ) {
+			return $form_fields;
+		}
+
+		$children = [];
+		foreach ( $terms as $term ) {
+			$children[ $term->parent ][] = $term;
+		}
+
+		$popular = get_terms( [
+			'taxonomy'   => self::TYPE,
+			'orderby'    => 'count',
+			'order'      => 'DESC',
+			'number'     => 10,
+			'hide_empty' => true,
+		] );
+		$popular = is_wp_error( $popular ) ? [] : $popular;
+
+		$checked  = wp_get_object_terms( $post->ID, self::TYPE, [ 'fields' => 'ids' ] );
+		$checked  = is_wp_error( $checked ) ? [] : array_map( 'intval', $checked );
+		$disabled = current_user_can( 'edit_post', $post->ID ) ? '' : ' disabled';
+		$name     = 'attachments[' . $post->ID . '][' . self::TYPE . '_ids]';
+
+		$html  = '<div class="categorydiv hithto-media-categorydiv">';
+		$html .= '<input type="hidden" name="attachments[' . esc_attr( $post->ID ) . '][' . esc_attr( self::TYPE ) . '_submitted]" value="1">';
+		$html .= '<ul class="category-tabs">';
+		$html .= '<li class="tabs"><a href="#" data-hithto-tab="all">' . esc_html( $taxonomy->labels->all_items ) . '</a></li>';
+		$html .= '<li class="hide-if-no-js"><a href="#" data-hithto-tab="pop">' . esc_html__( 'Most Used', 'hi-theme-toolkit' ) . '</a></li>';
+		$html .= '</ul>';
+
+		$html .= '<div class="tabs-panel tabs-panel-inactive" data-hithto-panel="pop"><ul class="categorychecklist form-no-clear">';
+		foreach ( $popular as $term ) {
+			$html .= sprintf(
+				'<li><label class="selectit"><input type="checkbox" data-hithto-term="%d"%s%s> %s</label></li>',
+				esc_attr( $term->term_id ),
+				checked( in_array( $term->term_id, $checked, true ), true, false ),
+				$disabled,
+				esc_html( $term->name )
+			);
+		}
+		$html .= '</ul></div>';
+
+		$html .= '<div class="tabs-panel tabs-panel-active" data-hithto-panel="all">';
+		$html .= self::category_checkboxes( $children, 0, $checked, $name, $disabled );
+		$html .= '</div>';
+
+		if ( ! $disabled && current_user_can( $taxonomy->cap->edit_terms ) ) {
+			$html .= '<div class="wp-hidden-children">';
+			$html .= '<a href="#" class="hide-if-no-js taxonomy-add-new" data-hithto-add-toggle>+ ' . esc_html( $taxonomy->labels->add_new_item ) . '</a>';
+			$html .= '<p class="category-add wp-hidden-child">';
+			$html .= '<input type="text" class="form-required" data-hithto-new-name aria-label="' . esc_attr( $taxonomy->labels->new_item_name ) . '"> ';
+			$html .= wp_dropdown_categories( [
+				'taxonomy'          => self::TYPE,
+				'hide_empty'        => false,
+				'hierarchical'      => true,
+				'orderby'           => 'name',
+				'name'              => '',
+				'id'                => '',
+				'class'             => 'hithto-media-category-parent',
+				'show_option_none'  => '— ' . $taxonomy->labels->parent_item . ' —',
+				'option_none_value' => '0',
+				'echo'              => false,
+			] );
+			$html .= ' <input type="button" class="button category-add-submit" data-hithto-add-submit value="' . esc_attr( $taxonomy->labels->add_new_item ) . '">';
+			$html .= '</p></div>';
+		}
+
+		$html .= '</div>';
+
+		$form_fields[ self::TYPE ]['input'] = 'html';
+		$form_fields[ self::TYPE ]['html']  = $html;
+
+		return $form_fields;
+	}
+
+	/**
+	 * @param array  $children Terms grouped by parent ID.
+	 * @param int    $parent   Parent term ID.
+	 * @param int[]  $checked  Checked term IDs.
+	 * @param string $name     Base input name.
+	 * @param string $disabled Disabled attribute.
+	 * @return string
+	 */
+	private static function category_checkboxes( $children, $parent, $checked, $name, $disabled ) {
+		$html = 0 === $parent ? '<ul class="categorychecklist form-no-clear">' : '<ul class="children">';
+		if ( empty( $children[ $parent ] ) ) {
+			return 0 === $parent ? $html . '</ul>' : '';
+		}
+
+		foreach ( $children[ $parent ] as $term ) {
+			$html .= sprintf(
+				'<li><label class="selectit"><input type="checkbox" name="%s" value="1" data-hithto-term="%d"%s%s> %s</label>%s</li>',
+				esc_attr( $name . '[' . $term->term_id . ']' ),
+				esc_attr( $term->term_id ),
+				checked( in_array( $term->term_id, $checked, true ), true, false ),
+				$disabled,
+				esc_html( $term->name ),
+				self::category_checkboxes( $children, $term->term_id, $checked, $name, $disabled )
+			);
+		}
+
+		return $html . '</ul>';
+	}
+
+	/**
+	 * @param array $post            Attachment post data.
+	 * @param array $attachment_data Submitted attachment fields.
+	 * @return array
+	 */
+	public static function save_category_checkboxes( $post, $attachment_data ) {
+		if ( empty( $attachment_data[ self::TYPE . '_submitted' ] ) || ! current_user_can( 'edit_post', $post['ID'] ) ) {
+			return $post;
+		}
+
+		$ids = array_keys( (array) ( $attachment_data[ self::TYPE . '_ids' ] ?? [] ) );
+		wp_set_object_terms( $post['ID'], array_map( 'intval', $ids ), self::TYPE, false );
+
+		return $post;
+	}
+
+	/**
+	 * @return void
+	 */
+	public static function enqueue_media_category_script() {
+		wp_enqueue_script(
+			'hithto-media-categories',
+			HITHTO_URL . 'admin/assets/js/media-categories.js',
+			[ 'media-views', 'wp-api-fetch' ],
+			HITHTO_VERSION,
+			true
+		);
+		wp_localize_script( 'hithto-media-categories', 'hithtoMediaCategories', [
+			'restBase' => '/wp/v2/' . ( get_taxonomy( self::TYPE )->rest_base ?: self::TYPE ),
+		] );
+	}
 
 	/**
 	 * Include category information in attachment JS data

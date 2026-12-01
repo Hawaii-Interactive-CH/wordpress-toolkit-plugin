@@ -7,3 +7,27 @@
 #toolkit-docs .flex {
     display: flex;
 }
+
+.hithto-media-categorydiv ul.category-tabs {
+    margin-top: 0;
+}
+
+.hithto-media-categorydiv .category-tabs li.tabs a {
+    color: #2c3338;
+}
+
+.hithto-media-categorydiv .tabs-panel {
+    border-width: 1px;
+}
+
+.hithto-media-categorydiv .category-add input[type="text"],
+.hithto-media-categorydiv .category-add select {
+    display: block;
+    width: 100%;
+    margin: 0 0 8px;
+}
+
+.media-sidebar .field .hithto-media-categorydiv input[type="checkbox"],
+.attachment-details .field .hithto-media-categorydiv input[type="checkbox"] {
+    margin: -0.25rem 0.25rem 0 0;
+}
