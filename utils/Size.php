@@ -16,6 +16,7 @@ class Size
     const CRON_INTERVAL = 'hithto_every_minute';
     const LOG_OPTION = 'hithto_webp_log';
     const LOG_MAX_ENTRIES = 500;
+    const ANIMATED_META = '_hithto_animated';
 
     /**
      * Get current instance.
@@ -171,6 +172,8 @@ class Size
         if (in_array($extension, ["svg", "avif", "heic", "heif"])) {
             return $metadata;
         }
+
+        delete_post_meta($attachment_id, self::ANIMATED_META);
 
         $queue = get_option(self::QUEUE_OPTION, []);
         if (!in_array($attachment_id, $queue)) {
@@ -365,6 +368,11 @@ class Size
             return;
         }
 
+        if ($this->is_animated($attachment_id, $image_path)) {
+            $this->add_webp_log('info', 'Skipped animated image: ' . basename($image_path), $attachment_id);
+            return;
+        }
+
         $fly_dir = $this->get_fly_dir($attachment_id);
         if (!is_dir($fly_dir)) {
             wp_mkdir_p($fly_dir);
@@ -474,8 +482,9 @@ class Size
             return wp_get_attachment_image_src($attachment_id, "full");
         }
 
-        $extension = pathinfo(get_attached_file($attachment_id), PATHINFO_EXTENSION);
-        if (in_array($extension, ["svg", "avif", "heic", "heif"])) {
+        $file = get_attached_file($attachment_id);
+        $extension = pathinfo($file, PATHINFO_EXTENSION);
+        if (in_array($extension, ["svg", "avif", "heic", "heif"]) || $this->is_animated($attachment_id, $file)) {
             return wp_get_attachment_image_src($attachment_id, "full");
         }
 
@@ -531,6 +540,53 @@ class Size
         }
 
         return false;
+    }
+
+    public function is_animated($attachment_id, $file = '')
+    {
+        $extension = strtolower(pathinfo((string) $file, PATHINFO_EXTENSION));
+        if (!in_array($extension, ['gif', 'webp'], true)) {
+            return false;
+        }
+
+        $cached = get_post_meta($attachment_id, self::ANIMATED_META, true);
+        if ('' !== $cached) {
+            return '1' === $cached;
+        }
+
+        $animated = 'gif' === $extension ? $this->is_animated_gif($file) : $this->is_animated_webp($file);
+        update_post_meta($attachment_id, self::ANIMATED_META, $animated ? '1' : '0');
+
+        return $animated;
+    }
+
+    private function is_animated_gif($file)
+    {
+        $handle = @fopen($file, 'rb');
+        if (!$handle) {
+            return false;
+        }
+
+        $frames = 0;
+        $tail = '';
+        while ($frames < 2 && !feof($handle)) {
+            $buffer = $tail . fread($handle, 102400);
+            $frames += preg_match_all('#\x00\x21\xF9\x04.{4}\x00[\x2C\x21]#s', $buffer);
+            $tail = substr($buffer, -9);
+        }
+        fclose($handle);
+
+        return $frames > 1;
+    }
+
+    private function is_animated_webp($file)
+    {
+        $header = @file_get_contents($file, false, null, 0, 21);
+        if (!$header || strlen($header) < 21 || 'RIFF' !== substr($header, 0, 4) || 'WEBPVP8X' !== substr($header, 8, 8)) {
+            return false;
+        }
+
+        return (bool) (ord($header[20]) & 0x02);
     }
 
     public function get_fly_file_name($file_name, $width, $height, $crop, $webp = false)
