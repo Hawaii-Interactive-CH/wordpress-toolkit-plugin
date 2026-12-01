@@ -20,6 +20,8 @@ HI Theme Toolkit gives developers a structured foundation for building robust, m
 * ACF-powered block and option page registration
 * Custom post type and taxonomy scaffolding
 * REST API routing with token-based authentication
+* Block patterns from HTML partials: theme pattern category, layout lock for non-administrators, resync of existing patterns
+* Media categories: hierarchical checklist in the media modal and bulk edit in the Media Library list view
 * Utility services: asset loading (Vite), menus, navigation, image resizing (WebP), cookie consent
 * Google Calendar integration with admin dashboard, configurable sync settings (API key, Calendar ID, interval, date range, max events), and live connection testing
 * WordPress CPT-to-calendar mapping: link any public custom post type with an ACF date field (including dates inside repeaters) to calendar events
@@ -79,6 +81,19 @@ This plugin includes the following third-party libraries:
 9. Calendar Settings — Google Calendar configuration: API key, Calendar ID, sync interval, maximum events, and past/future date-range offsets.
 
 == Changelog ==
+
+= 3.1.0 =
+* Feat: Block patterns — Pattern model, theme pattern category, option to show only the toolkit patterns in the editor
+* Feat: Block patterns — HTML partials converted to blocks (data-name, data-placeholder, data-acf, data-field, data-locked)
+* Feat: Block patterns — layout lock for non-administrators, with editor styles
+* Feat: Block patterns — resync existing patterns from their partial (admin button, pattern selection, preview, content kept, revisions)
+* Feat: Media categories — bulk add to, replace or remove from categories in the Media Library list view
+* Fix: Media categories — the Attachment details free text field is replaced by a checklist like the Edit Media box (All Categories / Most Used tabs, add new category, multiple categories)
+* Fix: Animated GIF and WebP images are served as the original instead of a static WebP resized image
+* Compatibility: Tested up to WordPress 7.2 and PHP 8.6
+* Compatibility: Block styles loaded in the Customizer widgets editor
+* Compatibility: Cookie consent banner no longer depends on jQuery
+* Compatibility: Removed unused media category filter script
 
 = 3.0.0 =
 * Security: Encryption key is now stored in wp_options — no longer writes to wp-config.php
@@ -202,6 +217,9 @@ This plugin includes the following third-party libraries:
 * Initial release
 
 == Upgrade Notice ==
+
+= 3.1.0 =
+Tested up to WordPress 7.2. New block patterns tools, media categories checklist and bulk edit, animated images kept animated.
 
 = 3.0.0 =
 Major release. Full WordPress coding standards compliance, security overhaul (encryption key no longer modifies wp-config.php), and new ACF helpers for the Block model. Review your theme's Block subclasses after upgrading.
