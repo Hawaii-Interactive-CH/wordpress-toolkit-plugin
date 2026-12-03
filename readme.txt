@@ -54,6 +54,12 @@ HI Theme Toolkit is designed to complement a custom theme. It will activate on a
 
 No. WooCommerce support is disabled by default and can be enabled via the plugin configuration file.
 
+= The plugin was deactivated after an update. What happened? =
+
+If the plugin was installed from a GitHub zip, its folder is `wordpress-toolkit-plugin-main`. The WordPress.org update installs it in the `hi-theme-toolkit` folder and WordPress deactivates the old path. Reactivate **HI Theme Toolkit** in the **Plugins** screen (or `wp plugin activate hi-theme-toolkit`). Settings are stored in the database and are kept.
+
+To avoid it, rename the folder before updating: deactivate the plugin, rename `wp-content/plugins/wordpress-toolkit-plugin-main` to `wp-content/plugins/hi-theme-toolkit`, then activate it again.
+
 == External Services ==
 
 This plugin may connect to the following external services depending on your configuration:
@@ -219,7 +225,7 @@ This plugin includes the following third-party libraries:
 == Upgrade Notice ==
 
 = 3.1.0 =
-Tested up to WordPress 7.2. New block patterns tools, media categories checklist and bulk edit, animated images kept animated.
+Installed from GitHub (folder wordpress-toolkit-plugin-main)? The update moves the plugin to the hi-theme-toolkit folder and deactivates it: reactivate HI Theme Toolkit right after updating. Settings are kept.
 
 = 3.0.0 =
 Major release. Full WordPress coding standards compliance, security overhaul (encryption key no longer modifies wp-config.php), and new ACF helpers for the Block model. Review your theme's Block subclasses after upgrading.
