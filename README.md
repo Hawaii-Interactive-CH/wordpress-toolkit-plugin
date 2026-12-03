@@ -380,6 +380,39 @@ composer require wpackagist-plugin/hi-theme-toolkit
 
 Updates are then delivered through the standard WordPress update system.
 
+### Migrating from a GitHub install
+
+A zip downloaded from GitHub extracts to `wordpress-toolkit-plugin-main`, while the WordPress.org plugin lives in `hi-theme-toolkit`. WordPress.org still offers its updates to the GitHub copy. The update installs the new version in `hi-theme-toolkit`, removes the old folder, and the plugin ends up **deactivated**. A theme built on the toolkit then shows a fatal error (for example `Class "Toolkit\models\OptionPage" not found`).
+
+Settings are stored in the database (`wp_options`), so they are kept whichever path you follow.
+
+**Before updating** (recommended), move the plugin to its WordPress.org folder:
+
+```bash
+wp plugin deactivate wordpress-toolkit-plugin-main
+mv wp-content/plugins/wordpress-toolkit-plugin-main wp-content/plugins/hi-theme-toolkit
+wp plugin activate hi-theme-toolkit
+```
+
+Without WP-CLI: deactivate the plugin in **Plugins**, rename the folder over SFTP, then activate **HI Theme Toolkit** again. The site runs without the plugin between the deactivation and the reactivation, so do the three steps in a row.
+
+**Already updated** and the plugin is deactivated:
+
+```bash
+wp plugin activate hi-theme-toolkit
+```
+
+Or activate **HI Theme Toolkit** in **Plugins**. If the site shows a fatal error and the admin is unreachable, run the WP-CLI command above, or switch to a default theme over SFTP (rename the theme folder), activate the plugin, then restore the theme.
+
+**Check** that only one copy remains:
+
+```bash
+wp plugin list | grep -i toolkit
+ls wp-content/plugins | grep -i toolkit
+```
+
+If a `wordpress-toolkit-plugin-main` folder is still there, delete it once `hi-theme-toolkit` is active. Theme code or scripts that use the old path (for example `plugins/wordpress-toolkit-plugin-main/` in tests) must point to `plugins/hi-theme-toolkit/`.
+
 
 ### Publishing a new version
 
